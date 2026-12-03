@@ -91,3 +91,7 @@ turned by its EXIF.
   export of a portrait frame); drag and drop,
   the Open dialog and PNG export were not exercised.
 - All limits of the networks themselves: [HANDOFF.md](HANDOFF.md), "Limits inherited from xtrans-dmz".
+
+## License
+
+[MIT](LICENSE). The copied decoder in `vendor/lightcraft` keeps its own licenses (MIT OR Apache-2.0).

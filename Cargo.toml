@@ -2,6 +2,7 @@
 name = "xt5-raf-develop"
 version = "0.1.0"
 edition = "2024"
+license = "MIT"
 
 [lib]
 name = "xt5"
