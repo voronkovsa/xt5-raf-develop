@@ -1,0 +1,8 @@
+.DS_Store
+data/
+out/
+.venv/
+__pycache__/
+target/
+.build/
+*.app/
