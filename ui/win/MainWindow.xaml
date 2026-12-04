@@ -1,0 +1,157 @@
+<!-- The Windows window of xt5-raf-develop: open a RAF, pick a film from the thumbnails, set white balance and
+     exposure, look at a 1:1 area and the histogram, export. All picture work is in the Rust core (Core.cs); the
+     layout follows ui/mac. -->
+<Window x:Class="XT5Develop.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:XT5Develop"
+        Title="XT5 Develop" Width="1440" Height="900" MinWidth="1124" MinHeight="700"
+        AllowDrop="True" UseLayoutRounding="True">
+    <Window.Resources>
+        <SolidColorBrush x:Key="Divider" Color="#40808080" />
+        <!-- Text that can be selected and copied, without the box -->
+        <Style x:Key="Selectable" TargetType="TextBox">
+            <Setter Property="IsReadOnly" Value="True" />
+            <Setter Property="IsTabStop" Value="False" />
+            <Setter Property="Foreground" Value="{Binding (TextElement.Foreground), RelativeSource={RelativeSource AncestorType=ContentPresenter}}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <ScrollViewer x:Name="PART_ContentHost" Focusable="False" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden" />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="Adjust" TargetType="Slider" BasedOn="{StaticResource {x:Type Slider}}">
+            <Setter Property="IsMoveToPointEnabled" Value="True" />
+            <Setter Property="ToolTip" Value="Double-click to reset" />
+            <Setter Property="Margin" Value="0,0,0,6" />
+            <EventSetter Event="ValueChanged" Handler="OnAdjust" />
+            <EventSetter Event="PreviewMouseDoubleClick" Handler="OnReset" />
+        </Style>
+        <Style x:Key="ZoomStep" TargetType="RadioButton" BasedOn="{StaticResource {x:Type ToggleButton}}">
+            <Setter Property="GroupName" Value="Zoom" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="Margin" Value="1,0" />
+            <EventSetter Event="Checked" Handler="OnZoomStep" />
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" MinWidth="520" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+
+        <!-- The picture: the whole of it (the fast preview), or zoomed (full-size tiles over the preview) -->
+        <Grid x:Name="Picture" Background="#1F1F1F" ClipToBounds="True" SizeChanged="OnPictureSize" PreviewMouseWheel="OnWheel">
+            <Image x:Name="Fit" Margin="12" RenderOptions.BitmapScalingMode="HighQuality" />
+            <local:Zoomed x:Name="Zoomed" Visibility="Collapsed" AutomationProperties.Name="Picture at full size"
+                          ToolTipService.InitialShowDelay="1500"
+                          ToolTip="Drag or scroll to move, Ctrl + scroll or pinch to zoom" />
+            <TextBlock x:Name="Hint" Foreground="#99FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Grid>
+
+        <Border Grid.Column="1" BorderBrush="{StaticResource Divider}" BorderThickness="1,0,0,0">
+            <StackPanel Width="384" Margin="12" VerticalAlignment="Center">
+                <Grid Height="256" Background="#141414">
+                    <local:Navigator x:Name="Navigator" AutomationProperties.Name="Navigator"
+                                     ToolTip="Click to choose what the zoomed view shows" />
+                </Grid>
+                <UniformGrid Rows="1" Margin="-1,10,-1,10" AutomationProperties.Name="Zoom">
+                    <RadioButton x:Name="ZoomFit" Style="{StaticResource ZoomStep}" Tag="0" Content="Fit" IsChecked="True" />
+                    <RadioButton Style="{StaticResource ZoomStep}" Tag="1" Content="1:1" />
+                    <RadioButton Style="{StaticResource ZoomStep}" Tag="2" Content="2:1" />
+                    <RadioButton Style="{StaticResource ZoomStep}" Tag="4" Content="4:1" />
+                    <RadioButton Style="{StaticResource ZoomStep}" Tag="8" Content="8:1" />
+                </UniformGrid>
+                <local:Histogram x:Name="Histogram" Height="64" Margin="0,0,0,10" AutomationProperties.Name="Histogram of red, green and blue" />
+
+                <Grid>
+                    <TextBlock Text="Exposure" />
+                    <TextBlock x:Name="EvText" HorizontalAlignment="Right" Opacity="0.6" />
+                </Grid>
+                <Slider x:Name="Ev" Style="{StaticResource Adjust}" Minimum="-3" Maximum="3" SmallChange="0.05" LargeChange="0.5" AutomationProperties.Name="Exposure" />
+
+                <DockPanel Margin="0,4,0,8">
+                    <Button x:Name="AsShot" DockPanel.Dock="Right" Content="As shot" Click="OnAsShot" ToolTip="Back to the white balance the camera recorded" />
+                    <TextBlock Text="White balance" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <TextBlock x:Name="WbText" Margin="8,0,0,0" Opacity="0.6" VerticalAlignment="Center" />
+                </DockPanel>
+                <Grid>
+                    <TextBlock Text="Temperature" />
+                    <TextBlock x:Name="TempText" HorizontalAlignment="Right" Opacity="0.6" />
+                </Grid>
+                <Slider x:Name="Temp" Style="{StaticResource Adjust}" Minimum="-1" Maximum="1" SmallChange="0.02" LargeChange="0.2" AutomationProperties.Name="Temperature" />
+                <Grid>
+                    <TextBlock Text="Tint" />
+                    <TextBlock x:Name="TintText" HorizontalAlignment="Right" Opacity="0.6" />
+                </Grid>
+                <Slider x:Name="Tint" Style="{StaticResource Adjust}" Minimum="-1" Maximum="1" SmallChange="0.02" LargeChange="0.2" AutomationProperties.Name="Tint" />
+
+                <ItemsControl x:Name="Info" Grid.IsSharedSizeScope="True" FontSize="12" Margin="0,4,0,8" IsTabStop="False" AutomationProperties.Name="Shot details">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="0,1">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding Key}" Opacity="0.6" Margin="0,0,12,0" />
+                                <TextBox Grid.Column="1" Style="{StaticResource Selectable}" Text="{Binding Value, Mode=OneWay}" ToolTip="{Binding Value}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock x:Name="Status" FontSize="12" Opacity="0.6" TextWrapping="Wrap" MaxHeight="34" TextTrimming="CharacterEllipsis" />
+                <!-- hidden, not collapsed: the column is centred and would jump when an export starts -->
+                <ProgressBar x:Name="Progress" IsIndeterminate="True" Visibility="Hidden" Margin="0,8,0,0" />
+
+                <DockPanel Margin="0,10,0,0">
+                    <Button DockPanel.Dock="Left" Content="Open…" Click="OnOpen" ToolTip="Open a RAF (Ctrl+O)" />
+                    <Button x:Name="ExportButton" DockPanel.Dock="Right" Content="Export…" Click="OnExport" IsEnabled="False" Margin="8,0,0,0"
+                            ToolTip="Develop at full size and save (Ctrl+E)" />
+                    <ComboBox x:Name="Format" HorizontalAlignment="Right" SelectedIndex="0" MinWidth="96" AutomationProperties.Name="Format">
+                        <ComboBoxItem Content="JPEG" />
+                        <ComboBoxItem Content="PNG" />
+                    </ComboBox>
+                </DockPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- The films: every one on this picture with the current exposure and white balance -->
+        <Border Grid.Column="2" BorderBrush="{StaticResource Divider}" BorderThickness="1,0,0,0">
+            <ListBox x:Name="Gallery" Width="176" BorderThickness="0" Background="Transparent" Padding="0,4"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="False" SelectionChanged="OnFilm" AutomationProperties.Name="Films">
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+                        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListBoxItem">
+                                    <StackPanel Margin="8,4" Background="Transparent">
+                                        <Grid>
+                                            <Border Background="#333333" MinHeight="96">
+                                                <Image Source="{Binding Thumb}" RenderOptions.BitmapScalingMode="HighQuality" />
+                                            </Border>
+                                            <Border x:Name="Ring" BorderThickness="3" Visibility="Collapsed"
+                                                    BorderBrush="{DynamicResource {x:Static SystemColors.AccentColorBrushKey}}" />
+                                        </Grid>
+                                        <TextBlock Text="{Binding Name}" FontSize="12" Margin="0,3,0,0" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter TargetName="Ring" Property="Visibility" Value="Visible" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </ListBox.ItemContainerStyle>
+            </ListBox>
+        </Border>
+    </Grid>
+</Window>

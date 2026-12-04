@@ -1,0 +1,26 @@
+<!-- The Windows window. Loads the Rust core (..\..\target\release\xt5.dll): build with .\build.ps1. -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>XT5Develop</AssemblyName>
+    <RootNamespace>XT5Develop</RootNamespace>
+    <Product>XT5 Develop</Product>
+    <Version>0.1.0</Version>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- drawn by ..\icon.ps1 -->
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The core, and the DirectML that ONNX Runtime was built against (the one in System32 is too old): both
+         have to lie next to the .exe. -->
+    <None Include="..\..\target\release\xt5.dll;..\..\target\release\DirectML.dll" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

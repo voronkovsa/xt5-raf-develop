@@ -8,20 +8,27 @@ mono-r mono-ye nostalgic-neg pro-neg-hi pro-neg-std provia reala-ace sepia velvi
 
 ## How to use it
 
-### The macOS window
+### The window
 
 ```
-ui/mac/build.sh        # builds ui/mac/XT5 Develop.app
+ui/mac/build.sh        # macOS: builds ui/mac/XT5 Develop.app
+ui\win\build.ps1       # Windows: builds the folder ui\win\XT5 Develop with XT5Develop.exe
 ```
 
 - Open a RAF or drop it on the window.
 - Pick a film from the thumbnails on the right.
 - Set exposure, temperature and tint. A new file starts at the camera's white balance; "As shot" returns to it,
   a double click resets a slider.
-- Switch the picture between Fit, 1:1, 2:1, 4:1 and 8:1. When zoomed, drag or scroll with two fingers to move, pinch
-  to zoom, or click the navigator in the middle column.
+- Switch the picture between Fit, 1:1, 2:1, 4:1 and 8:1. When zoomed, drag or scroll to move, pinch to zoom, or
+  click the navigator in the middle column. With a mouse on Windows, Shift + wheel moves sideways and Ctrl + wheel
+  zooms.
 - The middle column also shows the red, green and blue histogram and what the camera recorded about the shot.
 - Export as JPEG or PNG.
+
+The macOS window is SwiftUI, the Windows one is WPF; both are a thin layer over the same core. Building on Windows
+needs Rust with the C++ build tools of Visual Studio 2022 17.14 or newer (the ONNX Runtime that is linked in was
+built with them) and the .NET 10 SDK; running needs the .NET 10 Desktop Runtime. `XT5Develop.exe` also opens a file
+given as its argument.
 
 ### The command line
 
@@ -33,7 +40,7 @@ xt5-raf-develop <in.RAF> <film> <out.jpg|out.png> [--device auto|gpu|npu|cpu] [-
 `--temp` and `--tint` move the camera's white balance: up to half a stop of red against blue, and up to a quarter
 stop of red and blue against green. `--ev` is exposure correction in stops.
 
-On Windows there is only the command line so far; ship `DirectML.dll` from `target\release` next to the `.exe`.
+On Windows ship `DirectML.dll` from `target\release` next to the `.exe`.
 
 ### The output
 
@@ -45,7 +52,7 @@ On Windows there is only the command line so far; ship `DirectML.dll` from `targ
 2. The mosaic is normalised and white-balanced.
 3. A small neural network, one per film, turns the mosaic into the finished picture: it rebuilds full colour from
    the sensor pattern and applies the film look. It runs on 792 × 792 tiles through ONNX Runtime. A whole
-   40-megapixel frame takes about 4 s on an M3 Max.
+   40-megapixel frame takes about 4 s on an M3 Max and about 6 s on a laptop RTX 4060.
 
 The window stays responsive by showing a fast preview while you move the sliders: the frame reduced 6 times and put
 through the film network on the CPU in about 10 ms. The zoomed view and the export run the full pipeline, so what
@@ -58,7 +65,6 @@ Everything is in one Rust library ([src/lib.rs](src/lib.rs)); the command line a
 - Only X-T5 files. The looks were fitted to shots taken at DR200.
 - Exposure correction does not recover clipped highlights.
 - No Kelvin scale for white balance, no batch mode, no zoom between Fit and 1:1.
-- Windows was never run, only compiled.
 
 ## License
 
