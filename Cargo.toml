@@ -6,7 +6,8 @@ license = "MIT"
 
 [lib]
 name = "xt5"
-# staticlib: linked into the macOS window (ui/mac)
+# staticlib: linked into the macOS window (ui/mac). The Windows window (ui/win) loads the core as a DLL, which its
+# build.ps1 asks for on the command line: with "cdylib" here the macOS linker would pick libxt5.dylib over libxt5.a.
 crate-type = ["rlib", "staticlib"]
 
 [dependencies]

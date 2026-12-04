@@ -6,3 +6,6 @@ __pycache__/
 target/
 .build/
 *.app/
+bin/
+obj/
+ui/win/XT5 Develop/
